@@ -22,6 +22,11 @@ export class Butterfly {
   until = 0
   exit: V = { x: 0, y: 0 }
   gone = false
+  /** Time a perched butterfly gets restless and wants another flower. */
+  perchUntil = 0
+  restless = false
+  /** Arrived on its own rather than called by a click. */
+  ambient = false
 
   constructor(click: V, W: number, H: number, now: number) {
     const left = click.x < W / 2
@@ -78,6 +83,7 @@ export class Butterfly {
     }
 
     if (this.state === 'perch') {
+      if (now > this.perchUntil) this.restless = true
       // Ease onto the perch so a bloom that changes shape under the butterfly does not make it jump.
       const kp = 1 - Math.pow(1 - 0.2, dt / 16)
       this.x += (tx - this.x) * kp
@@ -104,7 +110,10 @@ export class Butterfly {
     this.open = Math.abs(Math.cos(17 * t))
     const tt = Math.max(-0.5, Math.min(0.5, this.vx * 1.6))
     this.tilt += (tt - this.tilt) * 0.12
-    if (this.state === 'fly' && d < 6) this.state = 'perch'
+    if (this.state === 'fly' && d < 6) {
+      this.state = 'perch'
+      this.perchUntil = now + 7000 + Math.random() * 7000
+    }
   }
 
   draw(s: Surface, pal: Palette, size: number, now: number, spot: string): void {

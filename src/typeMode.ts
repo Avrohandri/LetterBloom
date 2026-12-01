@@ -73,6 +73,7 @@ export class TypeMode {
   private lastTap = { t: -1e9, x: 0, y: 0 }
   private lastPlant = -1e9
   private rebloomAt: number | undefined
+  private nextVisit = 0
 
   constructor(d: TypeDeps) {
     this.d = d
@@ -349,13 +350,52 @@ export class TypeMode {
     const active = this.flies.filter((f) => f.state !== 'leave')
     if (active.length >= 6) active[0].leave(this.W)
     const f = new Butterfly(p, this.W, this.H, now)
-    const taken = new Set(this.flies.map((b) => b.target).filter((t): t is number => t !== null))
-    const id = f.pick(this.reg, taken, p, now)
+    const id = f.pick(this.reg, this.taken(), p, now)
     if (id !== null) f.target = id
     else {
       f.state = 'wander'
-      f.until = now + 3500
+      f.until = now + 7000
     }
+    this.flies.push(f)
+  }
+
+  private taken(): Set<number> {
+    return new Set(this.flies.map((b) => b.target).filter((t): t is number => t !== null))
+  }
+
+  /**
+   * Butterflies visit on their own while the garden has open blooms: one arrives every
+   * 4 to 9 seconds, up to three at a time. A perched one stays 7 to 14 seconds, then
+   * usually hops to another flower and sometimes flies off.
+   */
+  private visits(now: number): void {
+    if (this.d.reduced()) return
+    for (const f of this.flies) {
+      if (f.state !== 'perch' || !f.restless) continue
+      f.restless = false
+      const taken = this.taken()
+      if (f.target !== null) taken.add(f.target)
+      const id = Math.random() < 0.7 ? f.pick(this.reg, taken, { x: f.x + (Math.random() - 0.5) * this.W, y: f.y }, now) : null
+      if (id !== null) {
+        f.target = id
+        f.state = 'fly'
+      } else f.leave(this.W)
+    }
+    const open = [...this.reg.values()].some((p) => now - p.bornAt > 700)
+    if (!open) {
+      this.nextVisit = Math.max(this.nextVisit, now + 1800)
+      return
+    }
+    if (now < this.nextVisit) return
+    this.nextVisit = now + 4000 + Math.random() * 5000
+    const ambient = this.flies.filter((f) => f.ambient && f.state !== 'leave')
+    if (ambient.length >= 3) return
+    const p = { x: Math.random() * this.W, y: this.H * (0.3 + Math.random() * 0.4) }
+    const f = new Butterfly(p, this.W, this.H, now)
+    const id = f.pick(this.reg, this.taken(), p, now)
+    if (id === null) return
+    f.target = id
+    f.ambient = true
     this.flies.push(f)
   }
 
@@ -544,6 +584,7 @@ export class TypeMode {
     // Butterflies.
     const size = Math.max(14, 0.15 * S)
     if (simulate) {
+      this.visits(now)
       for (const f of this.flies) f.update(this.dt, now, this.reg, this.W, this.H)
       this.flies = this.flies.filter((f) => !f.gone)
     }
