@@ -5,7 +5,10 @@ import { growLetter, layerAt, reachTime, wordParams } from './garden'
 import { glyphW } from './layout'
 import type { Palette } from './palettes'
 import { hash32, hashUnit } from './rng'
-import { clamp01, drawLeaf, drawPod, drawPoppy, easeOut, springLeaf } from './shapes'
+import type { FlowerKind } from './flowers'
+import { bloomPerch, drawBloom, drawBud } from './flowers'
+import type { PoppyDraw } from './shapes'
+import { clamp01, drawLeaf, easeOut, springLeaf } from './shapes'
 import type { Surface, V } from './surface'
 
 export interface LetterState {
@@ -82,6 +85,15 @@ export interface RenderOpts {
   spin?: (id: number, x: number, y: number) => number
   face: (id: number, x: number, y: number) => V
   onPoppy?: (id: number, info: PoppyInfo) => void
+  flower: FlowerKind
+  /** Time the flower kind last changed. Open blooms fold and grow again from it. */
+  rebloomAt?: number
+}
+
+/** Bloom age after a flower change: each bloom restarts with a small stagger. */
+export function rebloomAge(o: { now: number; boost: number; rebloomAt?: number }, id: number, age: number): number {
+  if (o.rebloomAt === undefined) return age
+  return Math.min(age, o.now + o.boost - o.rebloomAt - 260 * hashUnit(id, 9))
 }
 
 interface Xf {
@@ -219,22 +231,38 @@ function stemPass(
       up = Math.atan2(Math.sin(up), Math.cos(up))
       const tilt = Math.max(-0.4, Math.min(0.4, up * 0.3))
       for (const pp of tip.poppies) {
-        const age = tipAge - pp.delay
-        if (age <= 0) continue
+        const age0 = tipAge - pp.delay
+        if (age0 <= 0) continue
         const R = pp.R * Sx
         const cx = end.x + Math.cos(dir) * 0.38 * R + pp.dx * Sx
         const cy = end.y + Math.sin(dir) * 0.38 * R + pp.dy * Sx
         const rot = pp.rot + tilt + boilRot(o, pp.id) + (spin ? spin(pp.id, cx, cy) : 0)
         const face = o.face(pp.id, cx, cy)
-        o.onPoppy?.(pp.id, { x: cx, y: cy, R, bornAt: o.now - age })
-        b[pp.layer * 3 + 2].push(() =>
-          drawPoppy(surf, pal, { x: cx, y: cy, R, rot, ph1: pp.ph1, ph2: pp.ph2, seed: pp.id, age, face }),
-        )
+        const age = rebloomAge(o, pp.id, age0)
+        const d: PoppyDraw = {
+          x: cx,
+          y: cy,
+          R,
+          rot,
+          ph1: pp.ph1,
+          ph2: pp.ph2,
+          seed: pp.id,
+          age,
+          face,
+          bx: end.x,
+          by: end.y,
+          dir: Math.atan2(cy - end.y, cx - end.x),
+        }
+        if (o.onPoppy) {
+          const q = bloomPerch(o.flower, d)
+          o.onPoppy(pp.id, { x: q.x, y: q.y, R: q.R, bornAt: o.now - age0 })
+        }
+        if (age > 0) b[pp.layer * 3 + 2].push(() => drawBloom(o.flower, surf, pal, d))
       }
     } else {
-      const Lp = tip.len * Sx * springLeaf(tipAge / 1000)
+      const Lp = tip.len * Sx * springLeaf((tip.kind === 'pod' ? rebloomAge(o, tip.id, tipAge) : tipAge) / 1000)
       const a = dir + boilRot(o, tip.id) + (spin ? spin(tip.id, end.x, end.y) : 0)
-      if (tip.kind === 'pod') b[tip.layer * 3 + 1].push(() => drawPod(surf, pal, end.x, end.y, a, Lp))
+      if (tip.kind === 'pod') b[tip.layer * 3 + 1].push(() => drawBud(o.flower, surf, pal, end.x, end.y, a, Lp))
       else b[tip.layer * 3 + 1].push(() => drawLeaf(surf, pal, end.x, end.y, a, Lp, tip.bend))
     }
   }

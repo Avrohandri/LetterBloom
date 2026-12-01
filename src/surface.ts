@@ -144,11 +144,11 @@ export class SvgSurface implements Surface {
   alpha(a: number): void {
     this.a = a
   }
-  toString(w: number, h: number): string {
-    const font = 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&amp;display=swap'
+  toString(w: number, h: number, font = true): string {
+    const href = 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&amp;display=swap'
     return (
       `<svg xmlns="http://www.w3.org/2000/svg" width="${r2(w)}" height="${r2(h)}" viewBox="0 0 ${r2(w)} ${r2(h)}">` +
-      `<style>@import url('${font}');</style>` +
+      (font ? `<style>@import url('${href}');</style>` : '') +
       this.parts.join('') +
       '</svg>'
     )

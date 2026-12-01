@@ -176,9 +176,59 @@ input:focus-visible {
   pointer-events: auto;
 }
 
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .exports {
   display: flex;
   gap: 8px;
+}
+
+/* ---------- flower picker ---------- */
+.flowers {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.flower {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 3px 5px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  opacity: 0.62;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s;
+}
+
+.flower:hover {
+  opacity: 1;
+}
+
+.flower[aria-pressed='true'] {
+  opacity: 1;
+  background: color-mix(in srgb, var(--fg) 13%, transparent);
+}
+
+.flower-ic,
+.flower-ic svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex: none;
 }
 
 .swatches {
@@ -214,6 +264,7 @@ input:focus-visible {
   height: 46%;
   border-radius: 50%;
   background: var(--sw-dot);
+  box-shadow: 0 0 0 1px var(--sw-edge, transparent);
 }
 
 .swatch[aria-pressed='true'] {
@@ -446,6 +497,20 @@ input:focus-visible {
   font-size: 11px;
 }
 
+.cards-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.flower-card .pal-prev {
+  height: 52px;
+}
+
+.flower-card .pal-prev svg {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
 .export {
   border-top: 1px solid #262624;
   padding-top: 20px;
@@ -528,6 +593,18 @@ input:focus-visible {
   }
   .controls {
     width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .flowers {
+    align-self: flex-start;
+  }
+  .flower {
+    font-size: 11px;
+    padding: 2px 10px 2px 4px;
+  }
+  .tools {
     justify-content: space-between;
   }
   .swatches {
@@ -598,6 +675,7 @@ input:focus-visible {
   .outline,
   .toggle button,
   .card,
+  .flower,
   .pill,
   .words,
   .primary {

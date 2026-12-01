@@ -1,4 +1,4 @@
-// Shape drawers: feathery leaf, seed pod, poppy, butterfly.
+// Shape drawers: feathery leaf, seed pod, poppy, butterfly. Lavender and jasmine live in flowers.ts.
 
 import type { Palette } from './palettes'
 import type { Surface, V } from './surface'
@@ -24,14 +24,14 @@ export const rot = (r: number): M => {
 }
 export const sc = (x: number, y = x): M => [x, 0, 0, y, 0, 0]
 export const ap = (m: M, x: number, y: number): V => ({ x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] })
-const apAll = (m: M, pts: V[]): V[] => pts.map((p) => ap(m, p.x, p.y))
+export const apAll = (m: M, pts: V[]): V[] => pts.map((p) => ap(m, p.x, p.y))
 
 export const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t)
 export const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 3)
 /** Leaf and pod spring: 1 - e^(-7t) cos(15t), t in seconds. */
 export const springLeaf = (t: number) => (t <= 0 ? 0 : 1 - Math.exp(-7 * t) * Math.cos(15 * t))
 
-function ellipse(cx: number, cy: number, rx: number, ry: number, r: number, n: number, wav?: (th: number) => number): V[] {
+export function ellipse(cx: number, cy: number, rx: number, ry: number, r: number, n: number, wav?: (th: number) => number): V[] {
   const c = Math.cos(r)
   const s = Math.sin(r)
   const out: V[] = []
@@ -142,9 +142,13 @@ export interface PoppyDraw {
   /** ms since the poppy appeared */
   age: number
   face: V
+  /** Stem end the bloom sits on, and the heading from it to the bloom centre. */
+  bx: number
+  by: number
+  dir: number
 }
 
-const petalSpring = (t: number) => (t <= 0 ? 0 : 1 - Math.exp(-8 * t) * Math.cos(14 * t))
+export const petalSpring = (t: number) => (t <= 0 ? 0 : 1 - Math.exp(-8 * t) * Math.cos(14 * t))
 
 export function drawPoppy(s: Surface, pal: Palette, p: PoppyDraw): void {
   const { R } = p
@@ -220,7 +224,16 @@ export function drawPoppy(s: Surface, pal: Palette, p: PoppyDraw): void {
 }
 
 // ---------- Butterfly ----------
-export function drawButterfly(s: Surface, pal: Palette, x: number, y: number, size: number, tilt: number, open: number): void {
+export function drawButterfly(
+  s: Surface,
+  pal: Palette,
+  x: number,
+  y: number,
+  size: number,
+  tilt: number,
+  open: number,
+  spot = pal.flower,
+): void {
   const k = 0.12 + 0.88 * Math.max(0, Math.min(1, open))
   const m = mul(tr(x, y), mul(rot(tilt), sc(size)))
   const squeeze = (pts: V[]) => apAll(m, pts.map((p) => ({ x: p.x * k, y: p.y })))
@@ -234,8 +247,8 @@ export function drawButterfly(s: Surface, pal: Palette, x: number, y: number, si
       const t = -sd * 0.55
       const ux = Math.cos(t) * sd
       const uy = Math.sin(t) * sd
-      const spot = ap(m, (sd * 0.55 + ux * 0.36) * k, -0.32 + uy * 0.36)
-      s.circle(spot.x, spot.y, 0.075 * size * Math.sqrt(k), pal.flower)
+      const dot = ap(m, (sd * 0.55 + ux * 0.36) * k, -0.32 + uy * 0.36)
+      s.circle(dot.x, dot.y, 0.075 * size * Math.sqrt(k), spot)
       for (const off of [-0.32, 0.18]) {
         const ex = sd * 0.55 + Math.cos(t + off * sd) * sd * 0.34
         const ey = -0.32 + Math.sin(t + off * sd) * sd * 0.34

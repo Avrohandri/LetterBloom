@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Letterbloom</title>
-    <meta name="description" content="Type, and poppies grow from your letters. Space cuts the stems, backspace withers them." />
+    <meta name="description" content="Type, and poppies, lavender or jasmine grow from your letters. Space cuts the stems, backspace withers them." />
     <meta name="theme-color" content="#1C1C1B" />
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,10 +37,13 @@
       <div class="bar">
         <ul class="hints" id="hints"></ul>
         <div class="controls">
-          <div class="swatches" id="swatches" role="group" aria-label="Palette"></div>
-          <div class="exports">
-            <button class="outline" id="png" type="button">PNG</button>
-            <button class="outline" id="svg" type="button">SVG</button>
+          <div class="flowers" id="flowers" role="group" aria-label="Flower"></div>
+          <div class="tools">
+            <div class="swatches" id="swatches" role="group" aria-label="Palette"></div>
+            <div class="exports">
+              <button class="outline" id="png" type="button">PNG</button>
+              <button class="outline" id="svg" type="button">SVG</button>
+            </div>
           </div>
         </div>
       </div>
@@ -57,6 +60,11 @@
             <label class="label" for="words">Words</label>
             <input class="words" id="words" type="text" maxlength="40" spellcheck="false" autocomplete="off" />
             <button class="pill" id="regrow" type="button">Regrow garden</button>
+          </section>
+
+          <section>
+            <div class="label" id="flower-label">Flower</div>
+            <div class="cards cards-3" id="flower-cards" role="group" aria-labelledby="flower-label"></div>
           </section>
 
           <section>

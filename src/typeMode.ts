@@ -1,14 +1,17 @@
 // Type mode: the live garden. Keyboard and phone input, layout easing,
-// cursor lean, butterflies, planted poppies, PNG and SVG export.
+// cursor lean, butterflies, planted flowers, PNG and SVG export.
 
 import { Butterfly } from './butterfly'
 import { canvasBlob, downloadBlob } from './download'
+import type { FlowerKind } from './flowers'
+import { bloomPerch, drawBloom, spotColor } from './flowers'
 import { glyphW, layout } from './layout'
 import type { Palette } from './palettes'
 import type { LetterState, PoppyInfo } from './render'
-import { makeLetter, renderScene } from './render'
+import { makeLetter, rebloomAge, renderScene } from './render'
 import { hashUnit, randomSeed } from './rng'
-import { clamp01, drawPoppy, easeOut } from './shapes'
+import type { PoppyDraw } from './shapes'
+import { clamp01, easeOut } from './shapes'
 import { CanvasSurface, SvgSurface } from './surface'
 import type { Surface, V } from './surface'
 
@@ -34,6 +37,7 @@ export interface TypeDeps {
   canvas: HTMLCanvasElement
   input: HTMLInputElement
   palette: () => Palette
+  flower: () => FlowerKind
   reduced: () => boolean
   coarse: boolean
   active: () => boolean
@@ -68,6 +72,7 @@ export class TypeMode {
   private down: { x: number; y: number; t: number } | null = null
   private lastTap = { t: -1e9, x: 0, y: 0 }
   private lastPlant = -1e9
+  private rebloomAt: number | undefined
 
   constructor(d: TypeDeps) {
     this.d = d
@@ -109,6 +114,12 @@ export class TypeMode {
     c.width = Math.round(this.W * this.dpr)
     c.height = Math.round(this.H * this.dpr)
     this.relayout(true)
+    if (!this.raf) this.paint(true, false)
+  }
+
+  /** The flower kind changed: every open bloom folds away and grows again as the new kind. */
+  rebloom(): void {
+    this.rebloomAt = performance.now()
     if (!this.raf) this.paint(true, false)
   }
 
@@ -427,6 +438,7 @@ export class TypeMode {
 
   private draw(surf: Surface, caret: boolean, simulate: boolean): void {
     const pal = this.d.palette()
+    const kind = this.d.flower()
     const reduced = this.d.reduced()
     const now = this.now
     const S = this.S
@@ -495,17 +507,18 @@ export class TypeMode {
       },
       face,
       onPoppy: simulate ? (id, info) => this.reg.set(id, info) : undefined,
+      flower: kind,
+      rebloomAt: this.rebloomAt,
     })
 
-    // Planted poppies.
+    // Planted flowers.
     this.planted = this.planted.filter((p) => now - p.born < 60000)
     for (const p of this.planted) {
       const age = now - p.born
       const a = clamp01((60000 - age) / 2200)
       const y = p.y + (1 - a) * 0.3 * p.R
       const br = !reduced ? (hashUnit(p.id, Math.floor(now / 120) * 3 + 2) - 0.5) * 0.07 : 0
-      surf.alpha(a)
-      drawPoppy(surf, pal, {
+      const d: PoppyDraw = {
         x: p.x,
         y,
         R: p.R,
@@ -513,11 +526,19 @@ export class TypeMode {
         ph1: p.ph1,
         ph2: p.ph2,
         seed: p.id,
-        age: age + boost,
+        age: rebloomAge({ now, boost, rebloomAt: this.rebloomAt }, p.id, age + boost),
         face: face(p.id, p.x, y),
-      })
+        bx: p.x,
+        by: y + 0.38 * p.R,
+        dir: -Math.PI / 2,
+      }
+      surf.alpha(a)
+      drawBloom(kind, surf, pal, d)
       surf.alpha(1)
-      if (simulate) this.reg.set(p.id, { x: p.x, y, R: p.R, bornAt: p.born - boost })
+      if (simulate) {
+        const q = bloomPerch(kind, d)
+        this.reg.set(p.id, { x: q.x, y: q.y, R: q.R, bornAt: p.born - boost })
+      }
     }
 
     // Butterflies.
@@ -526,7 +547,8 @@ export class TypeMode {
       for (const f of this.flies) f.update(this.dt, now, this.reg, this.W, this.H)
       this.flies = this.flies.filter((f) => !f.gone)
     }
-    for (const f of this.flies) f.draw(surf, pal, size, now)
+    const spot = spotColor(pal, kind)
+    for (const f of this.flies) f.draw(surf, pal, size, now, spot)
 
     if (caret) {
       const grow = reduced ? 1 : easeOut((now - this.loadT) / 600)

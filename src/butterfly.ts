@@ -78,8 +78,10 @@ export class Butterfly {
     }
 
     if (this.state === 'perch') {
-      this.x = tx
-      this.y = ty
+      // Ease onto the perch so a bloom that changes shape under the butterfly does not make it jump.
+      const kp = 1 - Math.pow(1 - 0.2, dt / 16)
+      this.x += (tx - this.x) * kp
+      this.y += (ty - this.y) * kp
       this.vx = this.vy = 0
       const burst = Math.sin(0.9 * t + this.seed) > 0.75
       this.open = burst ? Math.abs(Math.cos(17 * t)) : 0.25 + 0.15 * Math.sin(2.3 * t + this.seed)
@@ -105,9 +107,9 @@ export class Butterfly {
     if (this.state === 'fly' && d < 6) this.state = 'perch'
   }
 
-  draw(s: Surface, pal: Palette, size: number, now: number): void {
+  draw(s: Surface, pal: Palette, size: number, now: number, spot: string): void {
     const t = (now - this.t0) / 1000
     const bob = this.state === 'perch' ? 0 : Math.sin(13 * t) * 0.6
-    drawButterfly(s, pal, this.x, this.y + bob, size, this.tilt, this.open)
+    drawButterfly(s, pal, this.x, this.y + bob, size, this.tilt, this.open, spot)
   }
 }

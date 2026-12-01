@@ -1,6 +1,8 @@
 // Poster mode: the same garden on a 1080 square, looping with seven motion presets.
 
 import { canvasBlob, downloadBlob, zipStore } from './download'
+import type { FlowerKind } from './flowers'
+import { bloomBounds, spotColor } from './flowers'
 import type { Stem } from './garden'
 import { layout } from './layout'
 import type { Palette } from './palettes'
@@ -68,9 +70,11 @@ export class Poster {
   busy = false
 
   private palette: () => Palette
+  private flower: () => FlowerKind
 
-  constructor(canvas: HTMLCanvasElement, palette: () => Palette) {
+  constructor(canvas: HTMLCanvasElement, palette: () => Palette, flower: () => FlowerKind) {
     this.palette = palette
+    this.flower = flower
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('2D canvas unavailable')
     this.surf = new CanvasSurface(ctx)
@@ -113,6 +117,8 @@ export class Poster {
     // Fit the whole garden inside a 6% margin, centred on the type.
     let ext = 1
     const S0 = lay.S
+    const kind = this.flower()
+    const still: V = { x: 0, y: 0 }
     const grow = (x: number, y: number, r = 0) => {
       ext = Math.max(ext, Math.abs(x - N / 2) + r, Math.abs(y - N / 2) + r)
     }
@@ -129,8 +135,17 @@ export class Poster {
         const end = st.pts[st.pts.length - 1]
         const ex = L.x + end.x * S0
         const ey = L.y + end.y * S0
-        if (st.tip.kind === 'poppy') for (const pp of st.tip.poppies) grow(ex + pp.dx * S0, ey + pp.dy * S0, pp.R * 1.45 * S0)
-        else if (st.tip.kind === 'pod') grow(ex, ey, st.tip.len * 1.3 * S0)
+        if (st.tip.kind === 'poppy') {
+          const back = st.pts[Math.max(0, st.pts.length - 3)]
+          const hd = Math.atan2(end.y - back.y, end.x - back.x)
+          for (const pp of st.tip.poppies) {
+            const R = pp.R * S0
+            const cx = ex + Math.cos(hd) * 0.38 * R + pp.dx * S0
+            const cy = ey + Math.sin(hd) * 0.38 * R + pp.dy * S0
+            const d = { x: cx, y: cy, R, rot: pp.rot, ph1: 0, ph2: 0, seed: pp.id, age: 1e6, face: still, bx: ex, by: ey }
+            for (const c of bloomBounds(kind, { ...d, dir: Math.atan2(cy - ey, cx - ex) })) grow(c.x, c.y, c.r)
+          }
+        } else if (st.tip.kind === 'pod') grow(ex, ey, st.tip.len * (kind === 'lavender' ? 1.4 : 1.3) * S0)
         else if (st.tip.kind === 'leaf') grow(ex, ey, st.tip.len * S0)
         for (const lf of st.leaves) {
           const p = st.pts[Math.min(st.pts.length - 1, Math.round(lf.at * (st.pts.length - 1)))]
@@ -320,6 +335,7 @@ export class Poster {
       spin,
       face,
       onPoppy: (id, info) => reg.set(id, info),
+      flower: this.flower(),
     })
 
     if (P === 'reach') {
@@ -382,7 +398,7 @@ export class Poster {
     const vx = (q.x - p.x) / 16
     const tilt = flying ? Math.max(-0.5, Math.min(0.5, vx * 1.6)) : 0
     const bob = flying ? Math.sin(13 * ts) * 0.6 : 0
-    drawButterfly(surf, pal, p.x, p.y + bob, Math.max(14, 0.15 * this.S), tilt, open)
+    drawButterfly(surf, pal, p.x, p.y + bob, Math.max(14, 0.15 * this.S), tilt, open, spotColor(pal, this.flower()))
   }
 
   // ---------- live preview ----------

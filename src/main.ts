@@ -1,7 +1,11 @@
 import './style.css'
+import type { FlowerKind } from './flowers'
+import { FLOWERS, drawBloom, flowerColor, flowerEdge } from './flowers'
 import { clearGlyphCache } from './layout'
+import type { Palette } from './palettes'
 import { PALETTES, isLight } from './palettes'
 import { PRESETS, Poster } from './poster'
+import { SvgSurface } from './surface'
 import { TypeMode } from './typeMode'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -25,16 +29,19 @@ rm.addEventListener('change', (e) => (reduced = e.matches))
 let palIndex = 0
 const pal = () => PALETTES[palIndex]
 let mode: 'type' | 'poster' = 'type'
+let flower: FlowerKind = 'poppy'
+const flw = () => flower
 
 const typeMode = new TypeMode({
   canvas,
   input,
   palette: pal,
+  flower: flw,
   reduced: () => reduced,
   coarse,
   active: () => mode === 'type',
 })
-const poster = new Poster($<HTMLCanvasElement>('poster-canvas'), pal)
+const poster = new Poster($<HTMLCanvasElement>('poster-canvas'), pal, flw)
 let posterBuilt = false
 
 // ---------- hints ----------
@@ -55,7 +62,6 @@ const swatches: HTMLButtonElement[] = PALETTES.map((p, i) => {
   b.type = 'button'
   b.className = 'swatch'
   b.style.setProperty('--sw-bg', p.bg)
-  b.style.setProperty('--sw-dot', p.flower)
   b.setAttribute('aria-label', `${p.name} palette`)
   b.title = p.name
   b.addEventListener('click', () => setPalette(i))
@@ -63,6 +69,7 @@ const swatches: HTMLButtonElement[] = PALETTES.map((p, i) => {
 })
 $('swatches').replaceChildren(...swatches)
 
+const palDots: HTMLElement[] = []
 const palCards: HTMLButtonElement[] = PALETTES.map((p, i) => {
   const b = document.createElement('button')
   b.type = 'button'
@@ -73,7 +80,7 @@ const palCards: HTMLButtonElement[] = PALETTES.map((p, i) => {
   const dots = document.createElement('span')
   dots.className = 'pal-dots'
   const d1 = document.createElement('i')
-  d1.style.background = p.flower
+  palDots.push(d1)
   const d2 = document.createElement('i')
   d2.style.background = p.stem
   dots.append(d1, d2)
@@ -91,6 +98,77 @@ const palCards: HTMLButtonElement[] = PALETTES.map((p, i) => {
 })
 $('palettes').replaceChildren(...palCards)
 
+// ---------- flowers ----------
+/** Fully grown blooms drawn with the real flower code, as inline SVG. Lavender gets a fan of three spikes. */
+function flowerIcon(k: FlowerKind, p: Palette, size: number): string {
+  const s = new SvgSurface()
+  const c = size / 2
+  const bloom = (R: number, by: number, dir: number, rot: number, seed: number) =>
+    drawBloom(k, s, p, {
+      x: c + Math.cos(dir) * 0.38 * R,
+      y: by + Math.sin(dir) * 0.38 * R,
+      R,
+      rot,
+      ph1: 1.3,
+      ph2: 0.6,
+      seed,
+      age: 1e6,
+      face: { x: 0, y: 0 },
+      bx: c,
+      by,
+      dir,
+    })
+  const up = -Math.PI / 2
+  if (k === 'poppy') bloom(size * 0.4, c + 0.05 * size, up, 0, 11)
+  else if (k === 'jasmine') bloom(size * 0.42, size * 0.9, up, 0, 23)
+  else {
+    const by = size * 0.98
+    bloom(size * 0.25, by, up - 0.6, -0.9, 7)
+    bloom(size * 0.25, by, up + 0.6, 0.9, 9)
+    bloom(size * 0.3, by, up, 0, 4)
+  }
+  return s.toString(size, size, false)
+}
+
+const flowerBtns = FLOWERS.map((f) => {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'flower'
+  const icon = document.createElement('span')
+  icon.className = 'flower-ic'
+  icon.setAttribute('aria-hidden', 'true')
+  const name = document.createElement('span')
+  name.textContent = f.name
+  b.append(icon, name)
+  b.addEventListener('click', () => setFlower(f.id))
+  return { b, icon, id: f.id }
+})
+$('flowers').replaceChildren(...flowerBtns.map((f) => f.b))
+
+const flowerCards = FLOWERS.map((f) => {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'card pal-card flower-card'
+  const prev = document.createElement('span')
+  prev.className = 'pal-prev'
+  prev.setAttribute('aria-hidden', 'true')
+  const name = document.createElement('span')
+  name.className = 'pal-name'
+  name.textContent = f.name
+  b.append(prev, name)
+  b.addEventListener('click', () => setFlower(f.id))
+  return { b, prev, id: f.id }
+})
+$('flower-cards').replaceChildren(...flowerCards.map((f) => f.b))
+
+function setFlower(k: FlowerKind): void {
+  if (k === flower) return
+  flower = k
+  typeMode.rebloom()
+  if (posterBuilt) poster.build()
+  applyTheme()
+}
+
 function applyTheme(): void {
   const p = pal()
   const line = isLight(p) ? 'rgba(0,0,0,.22)' : 'rgba(255,255,255,.22)'
@@ -105,10 +183,27 @@ function applyTheme(): void {
   root.style.colorScheme = mode === 'poster' || !isLight(p) ? 'dark' : 'light'
   swatches.forEach((s, j) => {
     const active = j === palIndex
+    const q = PALETTES[j]
     s.setAttribute('aria-pressed', String(active))
-    s.style.setProperty('--ring', active ? p.type : PALETTES[j].bg === p.bg ? line : 'transparent')
+    s.style.setProperty('--ring', active ? p.type : q.bg === p.bg ? line : 'transparent')
+    s.style.setProperty('--sw-dot', flowerColor(q, flower))
+    s.style.setProperty('--sw-edge', flowerEdge(q, flower) ?? 'transparent')
   })
   palCards.forEach((c, j) => c.setAttribute('aria-pressed', String(j === palIndex)))
+  palDots.forEach((d, j) => {
+    const edge = flowerEdge(PALETTES[j], flower)
+    d.style.background = flowerColor(PALETTES[j], flower)
+    d.style.boxShadow = edge ? `0 0 0 1px ${edge}` : ''
+  })
+  for (const f of flowerBtns) {
+    f.b.setAttribute('aria-pressed', String(f.id === flower))
+    f.icon.innerHTML = flowerIcon(f.id, p, 22)
+  }
+  for (const f of flowerCards) {
+    f.b.setAttribute('aria-pressed', String(f.id === flower))
+    f.prev.style.background = p.bg
+    f.prev.innerHTML = flowerIcon(f.id, p, 40)
+  }
 }
 
 function setPalette(i: number): void {
