@@ -1,5 +1,7 @@
 # Letterbloom
 
+**Live:** https://letterbloom.vercel.app
+
 A generative type toy. Type a word and poppies grow out of every letter: stems draw on like ink, weave over and under the letters, and end in poppies, seed pods, feathery leaves or curls.
 
 - **Type** to grow, **Space** cuts the stems, **Backspace** withers the last letter, **Enter** clears.
