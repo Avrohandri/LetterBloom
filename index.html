@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Letterbloom</title>
+    <meta name="description" content="Type, and poppies grow from your letters. Space cuts the stems, backspace withers them." />
+    <meta name="theme-color" content="#1C1C1B" />
+    <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:wght@600&display=swap"
+    />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <canvas class="garden" id="garden" aria-hidden="true"></canvas>
+      <input
+        class="sink"
+        id="sink"
+        type="text"
+        aria-label="Type to grow a garden"
+        autocapitalize="off"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+      />
+      <h1 class="wordmark">letterbloom</h1>
+
+      <div class="toggle" role="group" aria-label="Mode">
+        <button type="button" data-mode="type" aria-pressed="true">Type</button>
+        <button type="button" data-mode="poster" aria-pressed="false">Poster</button>
+      </div>
+
+      <div class="bar">
+        <ul class="hints" id="hints"></ul>
+        <div class="controls">
+          <div class="swatches" id="swatches" role="group" aria-label="Palette"></div>
+          <div class="exports">
+            <button class="outline" id="png" type="button">PNG</button>
+            <button class="outline" id="svg" type="button">SVG</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="poster" id="poster" aria-hidden="true">
+        <div class="poster-fade" aria-hidden="true"></div>
+        <aside class="panel">
+          <header>
+            <h2 class="panel-title">Poster</h2>
+            <p class="muted" id="loop-info">1:1 · 3s loop · 30 fps</p>
+          </header>
+
+          <section>
+            <label class="label" for="words">Words</label>
+            <input class="words" id="words" type="text" maxlength="40" spellcheck="false" autocomplete="off" />
+            <button class="pill" id="regrow" type="button">Regrow garden</button>
+          </section>
+
+          <section>
+            <div class="label" id="motion-label">Motion</div>
+            <div class="cards" id="motions" role="group" aria-labelledby="motion-label"></div>
+          </section>
+
+          <section>
+            <div class="label" id="palette-label">Palette</div>
+            <div class="cards" id="palettes" role="group" aria-labelledby="palette-label"></div>
+          </section>
+
+          <section class="export">
+            <div class="label">Export · 1080 × 1080 loop</div>
+            <button class="primary" id="export-video" type="button">Export MP4 loop</button>
+            <button class="pill" id="export-frames" type="button">PNG frames (.zip)</button>
+            <p class="muted status" id="export-status" role="status" aria-live="polite"></p>
+          </section>
+        </aside>
+        <div class="stage">
+          <canvas id="poster-canvas" width="1080" height="1080" role="img" aria-label="Poster preview"></canvas>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
