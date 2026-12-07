@@ -1,13 +1,13 @@
 // Shape drawers: feathery leaf, seed pod, poppy, butterfly. Lavender and jasmine live in flowers.ts.
 
 import type { Palette } from './palettes'
-import type { Surface, V } from './surface'
+import type { M, Surface, V } from './surface'
 import { hashUnit } from './rng'
 
 const TAU = Math.PI * 2
 
 // ---------- 2D affine: x' = a x + c y + e, y' = b x + d y + f ----------
-export type M = [number, number, number, number, number, number]
+export type { M }
 export const mul = (m: M, n: M): M => [
   m[0] * n[0] + m[2] * n[1],
   m[1] * n[0] + m[3] * n[1],
@@ -79,10 +79,10 @@ function leafShape(bend: number): { outline: V[]; vein: V[] } {
 
 export function drawLeaf(s: Surface, pal: Palette, x: number, y: number, ang: number, L: number, bend: number): void {
   if (L < 0.5) return
-  const { outline, vein } = leafShape(bend)
+  const key = Math.round(bend * 1e4)
   const m = mul(tr(x, y), mul(rot(ang), sc(L)))
-  s.fill(apAll(m, outline), pal.stem)
-  s.stroke(apAll(m, vein), Math.max(0.7, 0.022 * L), pal.bg)
+  s.shape(`lf${key}`, () => leafShape(bend).outline, m, pal.stem)
+  s.line(`lv${key}`, () => leafShape(bend).vein, m, Math.max(0.7, 0.022 * L), pal.bg)
 }
 
 // ---------- Seed pod ----------
@@ -113,11 +113,12 @@ const POD = (() => {
 export function drawPod(s: Surface, pal: Palette, x: number, y: number, ang: number, L: number): void {
   if (L < 0.5) return
   const m = mul(tr(x, y), mul(rot(ang), sc(L)))
-  s.fill(apAll(m, POD.capsule), pal.stem)
-  for (const ray of POD.rays) s.stroke(apAll(m, ray), Math.max(0.8, 0.07 * L), pal.stem)
-  s.fill(apAll(m, POD.crown), pal.stem)
+  s.shape('pod', () => POD.capsule, m, pal.stem)
+  const ray = Math.max(0.8, 0.07 * L)
+  POD.rays.forEach((r, i) => s.line(`podr${i}`, () => r, m, ray, pal.stem))
+  s.shape('podc', () => POD.crown, m, pal.stem)
   const rw = Math.max(0.7, 0.045 * L)
-  for (const rib of POD.ribs) s.stroke(apAll(m, rib), rw, pal.bg)
+  POD.ribs.forEach((r, i) => s.line(`podb${i}`, () => r, m, rw, pal.bg))
 }
 
 // ---------- Poppy ----------
@@ -171,35 +172,15 @@ export function drawPoppy(s: Surface, pal: Palette, p: PoppyDraw): void {
     const m = mul(at(pt.depth), local)
     const wav = (th: number) =>
       1 + 0.045 * Math.sin(5 * th + p.ph1 + i) + 0.03 * Math.sin(9 * th + p.ph2) + 0.012 * Math.sin(15 * th + 2 * i)
-    s.fill(apAll(m, ellipse(pt.cx, pt.cy, pt.rx, pt.ry, pt.r, 34, wav)), pal.flower)
+    s.shape(`pp${p.seed}.${i}`, () => ellipse(pt.cx, pt.cy, pt.rx, pt.ry, pt.r, 34, wav), m, pal.flower)
 
     if (R >= 10 && sp > 0.4) {
       const lp = clamp01((sp - 0.4) / 0.5)
-      const ccx = 0
-      const ccy = -0.02
-      const dx = pt.cx - ccx
-      const dy = pt.cy - ccy
-      const dist = Math.hypot(dx, dy)
-      const a0 = Math.atan2(dy, dx)
       for (let j = 0; j < 3; j++) {
-        const a = a0 + LINE_OFF[j]
-        const reach = dist + (0.55 + 0.1 * hashUnit(p.seed, i * 3 + j)) * pt.rx
-        const ux = Math.cos(a)
-        const uy = Math.sin(a)
-        const sx = ccx + ux * 0.32 * reach
-        const sy = ccy + uy * 0.32 * reach
-        const ex = ccx + ux * reach
-        const ey = ccy + uy * reach
-        const bow = 0.05 * reach * (j === 0 ? -1 : 1)
-        const qx = (sx + ex) / 2 - uy * bow
-        const qy = (sy + ey) / 2 + ux * bow
-        const line: V[] = []
-        for (let k = 0; k <= 8; k++) {
-          const t = (k / 8) * lp
-          const u = 1 - t
-          line.push({ x: u * u * sx + 2 * u * t * qx + t * t * ex, y: u * u * sy + 2 * u * t * qy + t * t * ey })
-        }
-        s.stroke(apAll(m, line), 0.032 * R * LINE_W[j] * Math.min(1, sp), pal.line)
+        const w = 0.032 * R * LINE_W[j] * Math.min(1, sp)
+        // Fully drawn lines never change in the petal's frame, so they can be cached with it.
+        if (lp >= 1) s.line(`pl${p.seed}.${i}.${j}`, () => petalLine(pt, i, j, p.seed, 1), m, w, pal.line)
+        else s.stroke(apAll(m, petalLine(pt, i, j, p.seed, lp)), w, pal.line)
       }
     }
   })
@@ -208,7 +189,7 @@ export function drawPoppy(s: Surface, pal: Palette, p: PoppyDraw): void {
   if (cp <= 0) return
   const core = at(0.3)
   const cw = (th: number) => 1 + 0.05 * Math.sin(7 * th + p.ph1)
-  s.fill(apAll(core, ellipse(0, -0.02, 0.24 * cp, 0.24 * 0.86 * cp, 0, 22, cw)), pal.core)
+  s.shape(`pc${p.seed}`, () => ellipse(0, 0, 0.24, 0.24 * 0.86, 0, 22, cw), mul(core, mul(tr(0, -0.02), sc(cp))), pal.core)
   if (R >= 9) {
     for (let k = 0; k < 11; k++) {
       const t = (p.age - CENTRE_START - k * 38) / 1000
@@ -220,7 +201,34 @@ export function drawPoppy(s: Surface, pal: Palette, p: PoppyDraw): void {
     }
   }
   const cap = at(0.36)
-  s.fill(apAll(cap, ellipse(0, -0.02, 0.085 * cp, 0.075 * cp, 0, 14)), pal.stem)
+  s.shape('pcap', () => ellipse(0, 0, 0.085, 0.075, 0, 14), mul(cap, mul(tr(0, -0.02), sc(cp))), pal.stem)
+}
+
+/** One of the three fine lines on a petal, in the petal's own frame, drawn to fraction lp. */
+function petalLine(pt: (typeof PETALS)[number], i: number, j: number, seed: number, lp: number): V[] {
+  const ccx = 0
+  const ccy = -0.02
+  const dx = pt.cx - ccx
+  const dy = pt.cy - ccy
+  const dist = Math.hypot(dx, dy)
+  const a = Math.atan2(dy, dx) + LINE_OFF[j]
+  const reach = dist + (0.55 + 0.1 * hashUnit(seed, i * 3 + j)) * pt.rx
+  const ux = Math.cos(a)
+  const uy = Math.sin(a)
+  const sx = ccx + ux * 0.32 * reach
+  const sy = ccy + uy * 0.32 * reach
+  const ex = ccx + ux * reach
+  const ey = ccy + uy * reach
+  const bow = 0.05 * reach * (j === 0 ? -1 : 1)
+  const qx = (sx + ex) / 2 - uy * bow
+  const qy = (sy + ey) / 2 + ux * bow
+  const line: V[] = []
+  for (let k = 0; k <= 8; k++) {
+    const t = (k / 8) * lp
+    const u = 1 - t
+    line.push({ x: u * u * sx + 2 * u * t * qx + t * t * ex, y: u * u * sy + 2 * u * t * qy + t * t * ey })
+  }
+  return line
 }
 
 // ---------- Butterfly ----------
@@ -236,13 +244,15 @@ export function drawButterfly(
 ): void {
   const k = 0.12 + 0.88 * Math.max(0, Math.min(1, open))
   const m = mul(tr(x, y), mul(rot(tilt), sc(size)))
-  const squeeze = (pts: V[]) => apAll(m, pts.map((p) => ({ x: p.x * k, y: p.y })))
+  // Wings close by squeezing x, so the squeeze goes into the matrix and the wing shapes stay cached.
+  const mk = mul(m, sc(k, 1))
   const wav = (th: number) => 1 + 0.035 * Math.sin(5 * th + 0.6)
   for (const sd of [-1, 1]) {
-    s.fill(squeeze(ellipse(sd * 0.46, 0.28, 0.36, 0.3, sd * 0.5, 26, wav)), pal.type)
-    s.fill(squeeze(ellipse(sd * 0.55, -0.32, 0.55, 0.36, -sd * 0.55, 30, wav)), pal.type)
+    s.shape(`bwl${sd}`, () => ellipse(sd * 0.46, 0.28, 0.36, 0.3, sd * 0.5, 26, wav), mk, pal.type)
+    s.shape(`bwu${sd}`, () => ellipse(sd * 0.55, -0.32, 0.55, 0.36, -sd * 0.55, 30, wav), mk, pal.type)
   }
   if (open > 0.3) {
+    const vw = Math.max(0.6, 0.022 * size)
     for (const sd of [-1, 1]) {
       const t = -sd * 0.55
       const ux = Math.cos(t) * sd
@@ -250,24 +260,27 @@ export function drawButterfly(
       const dot = ap(m, (sd * 0.55 + ux * 0.36) * k, -0.32 + uy * 0.36)
       s.circle(dot.x, dot.y, 0.075 * size * Math.sqrt(k), spot)
       for (const off of [-0.32, 0.18]) {
-        const ex = sd * 0.55 + Math.cos(t + off * sd) * sd * 0.34
-        const ey = -0.32 + Math.sin(t + off * sd) * sd * 0.34
-        const vein: V[] = [
-          { x: sd * 0.08, y: -0.08 },
-          { x: (sd * 0.08 + ex) / 2, y: (-0.08 + ey) / 2 + 0.03 },
-          { x: ex, y: ey },
-        ]
-        s.stroke(squeeze(vein), Math.max(0.6, 0.022 * size), pal.bg)
+        const vein = (): V[] => {
+          const ex = sd * 0.55 + Math.cos(t + off * sd) * sd * 0.34
+          const ey = -0.32 + Math.sin(t + off * sd) * sd * 0.34
+          return [
+            { x: sd * 0.08, y: -0.08 },
+            { x: (sd * 0.08 + ex) / 2, y: (-0.08 + ey) / 2 + 0.03 },
+            { x: ex, y: ey },
+          ]
+        }
+        s.line(`bv${sd}${off}`, vein, mk, vw, pal.bg)
       }
     }
   }
-  s.fill(apAll(m, ellipse(0, 0, 0.07, 0.46, 0, 16)), pal.stem)
+  s.shape('bbody', () => ellipse(0, 0, 0.07, 0.46, 0, 16), m, pal.stem)
+  const aw = Math.max(0.7, 0.03 * size)
   for (const sd of [-1, 1]) {
-    const ant: V[] = [
+    const ant = (): V[] => [
       { x: sd * 0.02, y: -0.4 },
       { x: sd * 0.07, y: -0.62 },
       { x: sd * 0.2, y: -0.74 },
     ]
-    s.stroke(apAll(m, ant), Math.max(0.7, 0.03 * size), pal.stem)
+    s.line(`ba${sd}`, ant, m, aw, pal.stem)
   }
 }

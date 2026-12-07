@@ -45,7 +45,6 @@ export interface TypeDeps {
 
 export class TypeMode {
   private d: TypeDeps
-  private ctx: CanvasRenderingContext2D
   private surf: CanvasSurface
   letters: LetterState[] = []
   private S = 0
@@ -79,7 +78,6 @@ export class TypeMode {
     this.d = d
     const ctx = d.canvas.getContext('2d')
     if (!ctx) throw new Error('2D canvas unavailable')
-    this.ctx = ctx
     this.surf = new CanvasSurface(ctx)
     this.resetField()
     this.bind()
@@ -111,7 +109,8 @@ export class TypeMode {
     const c = this.d.canvas
     this.W = Math.max(1, c.clientWidth)
     this.H = Math.max(1, c.clientHeight)
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2.5)
+    // Above 2x the extra pixels are invisible on a phone but still cost fill time.
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2)
     c.width = Math.round(this.W * this.dpr)
     c.height = Math.round(this.H * this.dpr)
     this.relayout(true)
@@ -472,7 +471,7 @@ export class TypeMode {
   }
 
   private paint(caret: boolean, simulate: boolean): void {
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
+    this.surf.setScale(this.dpr)
     this.draw(this.surf, caret, simulate)
   }
 

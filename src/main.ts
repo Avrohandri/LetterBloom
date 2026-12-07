@@ -341,11 +341,15 @@ if (vv && coarse) {
   onVV()
 }
 
-document.fonts?.load('600 100px "Playfair Display"').then(() => {
+// The font stylesheet loads without blocking paint, so Playfair may arrive after the first
+// letters are measured. Remeasure whenever a font finishes loading.
+function refreshFonts(): void {
   clearGlyphCache()
   typeMode.refreshGlyphs()
   if (posterBuilt) poster.build()
-})
+}
+document.fonts?.addEventListener('loadingdone', refreshFonts)
+document.fonts?.load('600 100px "Playfair Display"').then(refreshFonts)
 
 // ---------- boot ----------
 applyTheme()

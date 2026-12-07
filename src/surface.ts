@@ -1,6 +1,10 @@
 // One drawing interface, two backends: the live canvas and the SVG export.
 // Closed shapes run through the midpoints of consecutive points with quadratic
 // curves; open strokes use round caps and joins.
+//
+// shape() and line() take a shape in its own local coordinates plus a matrix.
+// The local shape never changes for a given key, so the canvas builds its path
+// once, keeps it as a Path2D and only moves it with a transform each frame.
 
 import { fontString } from './layout'
 
@@ -9,7 +13,17 @@ export interface V {
   y: number
 }
 
+/** 2D affine: x' = a x + c y + e, y' = b x + d y + f */
+export type M = [number, number, number, number, number, number]
+
+const applyM = (m: M, pts: V[]): V[] =>
+  pts.map((p) => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] }))
+
 export interface Surface {
+  /** Fill the closed local shape named key, placed by m. */
+  shape(key: string, local: () => V[], m: M, color: string): void
+  /** Stroke the open local polyline named key, placed by m. width is in output pixels. */
+  line(key: string, local: () => V[], m: M, width: number, color: string): void
   clear(color: string, w: number, h: number): void
   fill(pts: V[], color: string): void
   stroke(pts: V[], width: number, color: string): void
@@ -21,10 +35,87 @@ export interface Surface {
 
 const mid = (a: V, b: V): V => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
+function closedPath(pts: V[]): Path2D {
+  const path = new Path2D()
+  const n = pts.length
+  if (n < 3) return path
+  const m0 = mid(pts[n - 1], pts[0])
+  path.moveTo(m0.x, m0.y)
+  for (let i = 0; i < n; i++) {
+    const p = pts[i]
+    const q = pts[(i + 1) % n]
+    path.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2)
+  }
+  path.closePath()
+  return path
+}
+
+function openPath(pts: V[]): Path2D {
+  const path = new Path2D()
+  const n = pts.length
+  if (n < 2) return path
+  path.moveTo(pts[0].x, pts[0].y)
+  for (let i = 1; i < n - 1; i++) {
+    const p = pts[i]
+    const q = pts[i + 1]
+    path.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2)
+  }
+  path.lineTo(pts[n - 1].x, pts[n - 1].y)
+  return path
+}
+
+// Shared by every canvas (Type mode, poster preview, exports). Cleared when it grows
+// past a few thousand shapes, which only happens after many words.
+const fills = new Map<string, Path2D>()
+const lines = new Map<string, Path2D>()
+function cached(map: Map<string, Path2D>, key: string, build: () => Path2D): Path2D {
+  let p = map.get(key)
+  if (!p) {
+    if (map.size > 4000) map.clear()
+    p = build()
+    map.set(key, p)
+  }
+  return p
+}
+
 export class CanvasSurface implements Surface {
   ctx: CanvasRenderingContext2D
+  /** Device-pixel scale applied under every drawing call. */
+  private k = 1
+  private font = ''
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx
+  }
+  /** Reset the transform to the device-pixel scale. */
+  setScale(k: number): void {
+    this.k = k
+    this.ctx.setTransform(k, 0, 0, k, 0, 0)
+  }
+  private place(m: M): boolean {
+    const k = this.k
+    if (Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-6) return false
+    this.ctx.setTransform(k * m[0], k * m[1], k * m[2], k * m[3], k * m[4], k * m[5])
+    return true
+  }
+  shape(key: string, local: () => V[], m: M, color: string): void {
+    const path = cached(fills, key, () => closedPath(local()))
+    if (!this.place(m)) return
+    const c = this.ctx
+    c.fillStyle = color
+    c.fill(path)
+    c.setTransform(this.k, 0, 0, this.k, 0, 0)
+  }
+  line(key: string, local: () => V[], m: M, width: number, color: string): void {
+    if (width <= 0) return
+    const path = cached(lines, key, () => openPath(local()))
+    if (!this.place(m)) return
+    const c = this.ctx
+    c.lineWidth = width / Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.strokeStyle = color
+    c.stroke(path)
+    c.setTransform(this.k, 0, 0, this.k, 0, 0)
   }
   clear(color: string, w: number, h: number): void {
     const c = this.ctx
@@ -80,7 +171,12 @@ export class CanvasSurface implements Surface {
   }
   text(ch: string, x: number, y: number, size: number, color: string): void {
     const c = this.ctx
-    c.font = fontString(size)
+    // Setting ctx.font parses the string, so only do it when the size changes.
+    const f = fontString(size)
+    if (f !== this.font) {
+      c.font = f
+      this.font = f
+    }
     c.textAlign = 'center'
     c.textBaseline = 'alphabetic'
     c.fillStyle = color
@@ -97,6 +193,12 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export class SvgSurface implements Surface {
   parts: string[] = []
   private a = 1
+  shape(_key: string, local: () => V[], m: M, color: string): void {
+    this.fill(applyM(m, local()), color)
+  }
+  line(_key: string, local: () => V[], m: M, width: number, color: string): void {
+    this.stroke(applyM(m, local()), width, color)
+  }
   private op(): string {
     return this.a < 1 ? ` opacity="${r2(this.a)}"` : ''
   }
@@ -157,6 +259,8 @@ export class SvgSurface implements Surface {
 
 /** Swallows every call. Used to measure poppy positions without drawing. */
 export class NullSurface implements Surface {
+  shape(): void {}
+  line(): void {}
   clear(): void {}
   fill(): void {}
   stroke(): void {}

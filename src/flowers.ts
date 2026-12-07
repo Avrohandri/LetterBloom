@@ -6,9 +6,9 @@
 
 import type { Palette } from './palettes'
 import { hashUnit } from './rng'
-import type { M, PoppyDraw } from './shapes'
-import { ap, apAll, clamp01, drawPod, drawPoppy, easeOut, ellipse, mul, petalSpring, rot, sc, tr } from './shapes'
-import type { Surface, V } from './surface'
+import type { PoppyDraw } from './shapes'
+import { ap, clamp01, drawPod, drawPoppy, easeOut, ellipse, mul, petalSpring, rot, sc, tr } from './shapes'
+import type { M, Surface, V } from './surface'
 
 export type FlowerKind = 'poppy' | 'lavender' | 'jasmine'
 
@@ -94,9 +94,9 @@ const whorlU = (k: number, n: number) => 0.24 + 0.74 * Math.pow(k / (n - 1), 0.8
 /** One whorl: two florets angled out and up, one in the middle. Local +x runs up the spike. */
 function whorl(s: Surface, pal: Palette, c: V, a: number, w: number, hi: [boolean, boolean] | null): void {
   const m = mul(tr(c.x, c.y), mul(rot(a), sc(w)))
-  s.fill(apAll(m, ellipse(0.22, -0.55, 0.6, 0.36, -0.8, 14)), pal.lav)
-  s.fill(apAll(m, ellipse(0.22, 0.55, 0.6, 0.36, 0.8, 14)), pal.lav)
-  s.fill(apAll(m, ellipse(0.32, 0, 0.52, 0.44, 0, 14)), pal.lav)
+  s.shape('wl', () => ellipse(0.22, -0.55, 0.6, 0.36, -0.8, 14), m, pal.lav)
+  s.shape('wr', () => ellipse(0.22, 0.55, 0.6, 0.36, 0.8, 14), m, pal.lav)
+  s.shape('wc', () => ellipse(0.32, 0, 0.52, 0.44, 0, 14), m, pal.lav)
   if (!hi) return
   if (hi[0]) {
     const q = ap(m, 0.58, -0.9)
@@ -210,9 +210,8 @@ function jasFlower(s: Surface, pal: Palette, x: number, y: number, L: number, a0
   for (let i = 0; i < 5; i++) {
     const a = a0 + (i * TAU) / 5
     const m = mul(base, mul(rot(a), mul(tr(0.1 * L, 0), mul(rot(twist), sc(len, len * (0.75 + 0.25 * open))))))
-    const pts = apAll(m, PETAL)
-    s.fill(pts, pal.jas)
-    if (ew > 0.45) s.stroke(loop(pts), ew, edge)
+    s.shape('jp', () => PETAL, m, pal.jas)
+    if (ew > 0.45) s.line('jpe', () => loop(PETAL), m, ew, edge)
   }
   if (open > 0.5) s.circle(x, y, 0.12 * L * easeOut((open - 0.5) * 2), pal.jasCore)
 }
@@ -220,11 +219,10 @@ function jasFlower(s: Surface, pal: Palette, x: number, y: number, L: number, a0
 function jasBud(s: Surface, pal: Palette, x: number, y: number, a: number, L: number): void {
   if (L < 0.5) return
   const m = mul(tr(x, y), mul(rot(a), sc(L)))
-  const body = apAll(m, ellipse(0.42, 0, 0.5, 0.19, 0, 18))
-  s.fill(body, pal.jas)
+  s.shape('jb', () => ellipse(0.42, 0, 0.5, 0.19, 0, 18), m, pal.jas)
   const edge = flowerEdge(pal, 'jasmine')
-  if (edge && 0.045 * L > 0.45) s.stroke(loop(body), 0.045 * L, edge)
-  s.fill(apAll(m, ellipse(0.68, 0, 0.21, 0.14, 0, 14)), pal.jasBud)
+  if (edge && 0.045 * L > 0.45) s.line('jbe', () => loop(ellipse(0.42, 0, 0.5, 0.19, 0, 18)), m, 0.045 * L, edge)
+  s.shape('jt', () => ellipse(0.68, 0, 0.21, 0.14, 0, 14), m, pal.jasBud)
 }
 
 export function drawJasmine(s: Surface, pal: Palette, p: PoppyDraw): void {
