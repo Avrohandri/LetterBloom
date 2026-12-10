@@ -497,10 +497,6 @@ input:focus-visible {
   font-size: 11px;
 }
 
-.cards-3 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
 .flower-card .pal-prev {
   height: 52px;
 }

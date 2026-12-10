@@ -3,20 +3,31 @@
 //   poppy:    one cupped red bloom (shapes.ts)
 //   lavender: an upright spike of tiny florets that opens bottom to top
 //   jasmine:  a small cluster of white pinwheel stars with pink-tipped buds
+//   mix:      not a kind of its own; each word picks one of the three from its seed
 
 import type { Palette } from './palettes'
-import { hashUnit } from './rng'
+import { hash32, hashUnit } from './rng'
 import type { PoppyDraw } from './shapes'
 import { ap, clamp01, drawPod, drawPoppy, easeOut, ellipse, mul, petalSpring, rot, sc, tr } from './shapes'
 import type { M, Surface, V } from './surface'
 
 export type FlowerKind = 'poppy' | 'lavender' | 'jasmine'
+/** What the picker selects: one kind for every bloom, or a mix. */
+export type FlowerChoice = FlowerKind | 'mix'
 
-export const FLOWERS: { id: FlowerKind; name: string }[] = [
+export const FLOWERS: { id: FlowerChoice; name: string }[] = [
   { id: 'poppy', name: 'Poppy' },
   { id: 'lavender', name: 'Lavender' },
   { id: 'jasmine', name: 'Jasmine' },
+  { id: 'mix', name: 'Mix' },
 ]
+
+const KINDS: FlowerKind[] = ['poppy', 'lavender', 'jasmine']
+
+/** The kind a word grows. Under Mix the word's seed picks it, so a word keeps its flower. */
+export function kindFor(c: FlowerChoice, seed: number): FlowerKind {
+  return c === 'mix' ? KINDS[hash32(seed, 0xf10) % 3] : c
+}
 
 const TAU = Math.PI * 2
 const UP = -Math.PI / 2
@@ -26,17 +37,17 @@ const toward = (a: number, b: number, f: number) => a + wrap(b - a) * f
 const zero: V = { x: 0, y: 0 }
 
 /** The flower's main colour in a palette (swatch dots). */
-export function flowerColor(p: Palette, k: FlowerKind): string {
+export function flowerColor(p: Palette, k: FlowerChoice): string {
   return k === 'lavender' ? p.lav : k === 'jasmine' ? p.jas : p.flower
 }
 
 /** Wing spot on the butterfly. White jasmine would vanish on white wings, so it borrows the bud pink. */
-export function spotColor(p: Palette, k: FlowerKind): string {
+export function spotColor(p: Palette, k: FlowerChoice): string {
   return k === 'lavender' ? p.lav : k === 'jasmine' ? p.jasBud : p.flower
 }
 
 /** Petal outline for jasmine on light palettes, where white petals need an edge to read. */
-export function flowerEdge(p: Palette, k: FlowerKind): string | null {
+export function flowerEdge(p: Palette, k: FlowerChoice): string | null {
   return k === 'jasmine' && p.jasEdge !== p.bg ? p.jasEdge : null
 }
 

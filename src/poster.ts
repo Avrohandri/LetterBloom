@@ -1,8 +1,8 @@
 // Poster mode: the same garden on a 1080 square, looping with seven motion presets.
 
 import { canvasBlob, downloadBlob, slug, zipStore } from './download'
-import type { FlowerKind } from './flowers'
-import { bloomBounds, spotColor } from './flowers'
+import type { FlowerChoice } from './flowers'
+import { bloomBounds, kindFor, spotColor } from './flowers'
 import type { Stem } from './garden'
 import { layout } from './layout'
 import type { Palette } from './palettes'
@@ -62,9 +62,9 @@ export class Poster {
   busy = false
 
   private palette: () => Palette
-  private flower: () => FlowerKind
+  private flower: () => FlowerChoice
 
-  constructor(canvas: HTMLCanvasElement, palette: () => Palette, flower: () => FlowerKind) {
+  constructor(canvas: HTMLCanvasElement, palette: () => Palette, flower: () => FlowerChoice) {
     this.palette = palette
     this.flower = flower
     const ctx = canvas.getContext('2d')
@@ -135,9 +135,9 @@ export class Poster {
             const cx = ex + Math.cos(hd) * 0.38 * R + pp.dx * S0
             const cy = ey + Math.sin(hd) * 0.38 * R + pp.dy * S0
             const d = { x: cx, y: cy, R, rot: pp.rot, ph1: 0, ph2: 0, seed: pp.id, age: 1e6, face: still, bx: ex, by: ey }
-            for (const c of bloomBounds(kind, { ...d, dir: Math.atan2(cy - ey, cx - ex) })) grow(c.x, c.y, c.r)
+            for (const c of bloomBounds(kindFor(kind, L.wordSeed), { ...d, dir: Math.atan2(cy - ey, cx - ex) })) grow(c.x, c.y, c.r)
           }
-        } else if (st.tip.kind === 'pod') grow(ex, ey, st.tip.len * (kind === 'lavender' ? 1.4 : 1.3) * S0)
+        } else if (st.tip.kind === 'pod') grow(ex, ey, st.tip.len * (kindFor(kind, L.wordSeed) === 'lavender' ? 1.4 : 1.3) * S0)
         else if (st.tip.kind === 'leaf') grow(ex, ey, st.tip.len * S0)
         for (const lf of st.leaves) {
           const p = st.pts[Math.min(st.pts.length - 1, Math.round(lf.at * (st.pts.length - 1)))]

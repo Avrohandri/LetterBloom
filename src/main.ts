@@ -1,5 +1,5 @@
 import './style.css'
-import type { FlowerKind } from './flowers'
+import type { FlowerChoice } from './flowers'
 import { FLOWERS, drawBloom, flowerColor, flowerEdge } from './flowers'
 import { clearGlyphCache } from './layout'
 import type { Palette } from './palettes'
@@ -50,7 +50,7 @@ let palIndex = Math.max(
 )
 const pal = () => PALETTES[palIndex]
 let mode: 'type' | 'poster' = 'type'
-let flower: FlowerKind = FLOWERS.find((f) => f.id === load(STORE.flower))?.id ?? 'poppy'
+let flower: FlowerChoice = FLOWERS.find((f) => f.id === load(STORE.flower))?.id ?? 'poppy'
 const flw = () => flower
 
 const typeMode = new TypeMode({
@@ -121,12 +121,12 @@ $('palettes').replaceChildren(...palCards)
 
 // ---------- flowers ----------
 /** Fully grown blooms drawn with the real flower code, as inline SVG. Lavender gets a fan of three spikes. */
-function flowerIcon(k: FlowerKind, p: Palette, size: number): string {
+function flowerIcon(k: FlowerChoice, p: Palette, size: number): string {
   const s = new SvgSurface()
   const c = size / 2
-  const bloom = (R: number, by: number, dir: number, rot: number, seed: number) =>
-    drawBloom(k, s, p, {
-      x: c + Math.cos(dir) * 0.38 * R,
+  const bloom = (R: number, by: number, dir: number, rot: number, seed: number, kind = k, bx = c) =>
+    drawBloom(kind === 'mix' ? 'poppy' : kind, s, p, {
+      x: bx + Math.cos(dir) * 0.38 * R,
       y: by + Math.sin(dir) * 0.38 * R,
       R,
       rot,
@@ -135,12 +135,17 @@ function flowerIcon(k: FlowerKind, p: Palette, size: number): string {
       seed,
       age: 1e6,
       face: { x: 0, y: 0 },
-      bx: c,
+      bx,
       by,
       dir,
     })
   const up = -Math.PI / 2
-  if (k === 'poppy') bloom(size * 0.4, c + 0.05 * size, up, 0, 11)
+  if (k === 'mix') {
+    // One of each side by side: a lavender spike, a poppy, a jasmine cluster.
+    bloom(size * 0.3, size * 0.98, up, 0, 4, 'lavender', size * 0.13)
+    bloom(size * 0.27, size * 0.52, up, 0, 11, 'poppy', size * 0.45)
+    bloom(size * 0.26, size * 0.95, up, 0, 23, 'jasmine', size * 0.8)
+  } else if (k === 'poppy') bloom(size * 0.4, c + 0.05 * size, up, 0, 11)
   else if (k === 'jasmine') bloom(size * 0.42, size * 0.9, up, 0, 23)
   else {
     const by = size * 0.98
@@ -182,7 +187,7 @@ const flowerCards = FLOWERS.map((f) => {
 })
 $('flower-cards').replaceChildren(...flowerCards.map((f) => f.b))
 
-function setFlower(k: FlowerKind): void {
+function setFlower(k: FlowerChoice): void {
   if (k === flower) return
   flower = k
   save(STORE.flower, k)

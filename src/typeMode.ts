@@ -3,8 +3,8 @@
 
 import { Butterfly } from './butterfly'
 import { canvasBlob, downloadBlob, slug } from './download'
-import type { FlowerKind } from './flowers'
-import { bloomPerch, drawBloom, spotColor } from './flowers'
+import type { FlowerChoice } from './flowers'
+import { bloomPerch, drawBloom, kindFor, spotColor } from './flowers'
 import { glyphW, layout } from './layout'
 import type { Palette } from './palettes'
 import type { LetterState, PoppyInfo } from './render'
@@ -37,7 +37,7 @@ export interface TypeDeps {
   canvas: HTMLCanvasElement
   input: HTMLInputElement
   palette: () => Palette
-  flower: () => FlowerKind
+  flower: () => FlowerChoice
   reduced: () => boolean
   coarse: boolean
   active: () => boolean
@@ -572,10 +572,10 @@ export class TypeMode {
         dir: -Math.PI / 2,
       }
       surf.alpha(a)
-      drawBloom(kind, surf, pal, d)
+      drawBloom(kindFor(kind, p.id), surf, pal, d)
       surf.alpha(1)
       if (simulate) {
-        const q = bloomPerch(kind, d)
+        const q = bloomPerch(kindFor(kind, p.id), d)
         this.reg.set(p.id, { x: q.x, y: q.y, R: q.R, bornAt: p.born - boost })
       }
     }

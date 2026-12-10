@@ -5,8 +5,8 @@ import { growLetter, layerAt, reachTime, wordParams } from './garden'
 import { glyphW } from './layout'
 import type { Palette } from './palettes'
 import { hash32, hashUnit } from './rng'
-import type { FlowerKind } from './flowers'
-import { bloomPerch, drawBloom, drawBud } from './flowers'
+import type { FlowerChoice } from './flowers'
+import { bloomPerch, drawBloom, drawBud, kindFor } from './flowers'
 import type { PoppyDraw } from './shapes'
 import { clamp01, drawLeaf, easeOut, springLeaf } from './shapes'
 import type { Surface, V } from './surface'
@@ -85,7 +85,7 @@ export interface RenderOpts {
   spin?: (id: number, x: number, y: number) => number
   face: (id: number, x: number, y: number) => V
   onPoppy?: (id: number, info: PoppyInfo) => void
-  flower: FlowerKind
+  flower: FlowerChoice
   /** Time the flower kind last changed. Open blooms fold and grow again from it. */
   rebloomAt?: number
 }
@@ -254,15 +254,15 @@ function stemPass(
           dir: Math.atan2(cy - end.y, cx - end.x),
         }
         if (o.onPoppy) {
-          const q = bloomPerch(o.flower, d)
+          const q = bloomPerch(kindFor(o.flower, L.wordSeed), d)
           o.onPoppy(pp.id, { x: q.x, y: q.y, R: q.R, bornAt: o.now - age0 })
         }
-        if (age > 0) b[pp.layer * 3 + 2].push(() => drawBloom(o.flower, surf, pal, d))
+        if (age > 0) b[pp.layer * 3 + 2].push(() => drawBloom(kindFor(o.flower, L.wordSeed), surf, pal, d))
       }
     } else {
       const Lp = tip.len * Sx * springLeaf((tip.kind === 'pod' ? rebloomAge(o, tip.id, tipAge) : tipAge) / 1000)
       const a = dir + boilRot(o, tip.id) + (spin ? spin(tip.id, end.x, end.y) : 0)
-      if (tip.kind === 'pod') b[tip.layer * 3 + 1].push(() => drawBud(o.flower, surf, pal, end.x, end.y, a, Lp))
+      if (tip.kind === 'pod') b[tip.layer * 3 + 1].push(() => drawBud(kindFor(o.flower, L.wordSeed), surf, pal, end.x, end.y, a, Lp))
       else b[tip.layer * 3 + 1].push(() => drawLeaf(surf, pal, end.x, end.y, a, Lp, tip.bend))
     }
   }
