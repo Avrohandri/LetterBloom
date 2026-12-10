@@ -467,7 +467,7 @@ export class Poster {
     await stopped
     track.stop()
     const ext = mime.includes('mp4') ? 'mp4' : 'webm'
-    downloadBlob(new Blob(chunks, { type: mime.split(';')[0] }), `letterbloom-${slug(this.words)}-${this.preset}.${ext}`)
+    downloadBlob(new Blob(chunks, { type: mime.split(';')[0] }), `letterbloom-${slug(this.words)}-${this.flower()}-${this.preset}.${ext}`)
     return `Saved ${ext.toUpperCase()} · ${frames} frames`
   }
 
@@ -482,7 +482,7 @@ export class Poster {
       progress(`Rendering ${i + 1}/${frames}`)
     }
     progress('Packing zip')
-    downloadBlob(zipStore(files), `letterbloom-${slug(this.words)}-${this.preset}-frames.zip`)
+    downloadBlob(zipStore(files), `letterbloom-${slug(this.words)}-${this.flower()}-${this.preset}-frames.zip`)
     return `Saved ${frames} PNG frames`
   }
 }
