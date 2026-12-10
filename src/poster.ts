@@ -1,6 +1,6 @@
 // Poster mode: the same garden on a 1080 square, looping with seven motion presets.
 
-import { canvasBlob, downloadBlob, zipStore } from './download'
+import { canvasBlob, downloadBlob, slug, zipStore } from './download'
 import type { FlowerKind } from './flowers'
 import { bloomBounds, spotColor } from './flowers'
 import type { Stem } from './garden'
@@ -45,14 +45,6 @@ const bez = (a: V, b: V, c: V, d: V, t: number): V => {
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-export function slug(s: string): string {
-  return (
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'garden'
-  )
-}
 
 export class Poster {
   words = 'red poppy'

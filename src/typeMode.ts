@@ -2,7 +2,7 @@
 // cursor lean, butterflies, planted flowers, PNG and SVG export.
 
 import { Butterfly } from './butterfly'
-import { canvasBlob, downloadBlob } from './download'
+import { canvasBlob, downloadBlob, slug } from './download'
 import type { FlowerKind } from './flowers'
 import { bloomPerch, drawBloom, spotColor } from './flowers'
 import { glyphW, layout } from './layout'
@@ -603,12 +603,12 @@ export class TypeMode {
   async exportPNG(): Promise<void> {
     this.paint(false, false)
     const blob = await canvasBlob(this.d.canvas)
-    downloadBlob(blob, 'letterbloom.png')
+    downloadBlob(blob, `letterbloom-${slug(this.text)}.png`)
   }
 
   exportSVG(): void {
     const svg = new SvgSurface()
     this.draw(svg, false, false)
-    downloadBlob(new Blob([svg.toString(this.W, this.H)], { type: 'image/svg+xml' }), 'letterbloom.svg')
+    downloadBlob(new Blob([svg.toString(this.W, this.H)], { type: 'image/svg+xml' }), `letterbloom-${slug(this.text)}.svg`)
   }
 }
