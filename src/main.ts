@@ -26,10 +26,31 @@ const rm = matchMedia('(prefers-reduced-motion: reduce)')
 let reduced = rm.matches
 rm.addEventListener('change', (e) => (reduced = e.matches))
 
-let palIndex = 0
+// The chosen palette and flower come back on the next visit. Storage can be missing or
+// blocked (private windows), so every read and write is guarded.
+const STORE = { palette: 'letterbloom:palette', flower: 'letterbloom:flower' }
+function load(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function save(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+let palIndex = Math.max(
+  0,
+  PALETTES.findIndex((p) => p.name === load(STORE.palette)),
+)
 const pal = () => PALETTES[palIndex]
 let mode: 'type' | 'poster' = 'type'
-let flower: FlowerKind = 'poppy'
+let flower: FlowerKind = FLOWERS.find((f) => f.id === load(STORE.flower))?.id ?? 'poppy'
 const flw = () => flower
 
 const typeMode = new TypeMode({
@@ -164,6 +185,7 @@ $('flower-cards').replaceChildren(...flowerCards.map((f) => f.b))
 function setFlower(k: FlowerKind): void {
   if (k === flower) return
   flower = k
+  save(STORE.flower, k)
   typeMode.rebloom()
   if (posterBuilt) poster.build()
   applyTheme()
@@ -208,6 +230,7 @@ function applyTheme(): void {
 
 function setPalette(i: number): void {
   palIndex = i
+  save(STORE.palette, PALETTES[i].name)
   applyTheme()
 }
 
