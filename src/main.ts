@@ -337,6 +337,10 @@ function setMode(m: 'type' | 'poster'): void {
 
 // ---------- input, focus, viewport ----------
 window.addEventListener('keydown', typeMode.onKeyDown)
+// Escape leaves the poster screen, unless an export is still recording.
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && mode === 'poster' && !poster.busy) setMode('type')
+})
 $('png').addEventListener('click', () => void typeMode.exportPNG())
 $('svg').addEventListener('click', () => typeMode.exportSVG())
 
