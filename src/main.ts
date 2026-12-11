@@ -61,6 +61,8 @@ const typeMode = new TypeMode({
   reduced: () => reduced,
   coarse,
   active: () => mode === 'type',
+  // The canvas is the garden itself, so screen readers get the typed words as its label.
+  onText: (t) => canvas.setAttribute('aria-label', t.trim() ? `Garden growing from: ${t.trim()}` : 'Empty garden'),
 })
 const poster = new Poster($<HTMLCanvasElement>('poster-canvas'), pal, flw)
 let posterBuilt = false

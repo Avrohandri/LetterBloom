@@ -41,6 +41,8 @@ export interface TypeDeps {
   reduced: () => boolean
   coarse: boolean
   active: () => boolean
+  /** Called with the live text whenever it changes. */
+  onText?: (text: string) => void
 }
 
 export class TypeMode {
@@ -136,6 +138,7 @@ export class TypeMode {
 
   private relayout(snap: boolean): void {
     const live = this.live()
+    this.d.onText?.(live.map((L) => L.ch).join(''))
     const res = layout(
       live.map((L) => L.ch),
       this.W,
